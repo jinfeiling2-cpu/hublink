@@ -8,6 +8,7 @@ function secret() {
 }
 
 export function adminPassword() {
+  if (process.env.NODE_ENV === "production" && !process.env.SESSION_SECRET) return null;
   if (process.env.ADMIN_PASSWORD) return process.env.ADMIN_PASSWORD;
   if (process.env.NODE_ENV !== "production") return "dev-hublink-admin";
   return null;
@@ -28,6 +29,7 @@ export function sessionValue() {
 }
 
 export async function isAdmin() {
+  if (!adminPassword()) return false;
   const jar = await cookies();
   const value = jar.get(COOKIE)?.value;
   if (!value) return false;

@@ -1,14 +1,13 @@
+import {readPublication} from "@/db/store";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { groupByCategory, impressionSelection, rankNodes, rootsForTraverse, toAxisPoints, traverseTree, visibleGraph, type TraverseHit } from "@/domain/graph";
+import { groupByCategory, impressionSelection, rankNodes, rootsForTraverse, toAxisPoints, traverseTree, type TraverseHit } from "@/domain/graph";
 import { edgeTypeById, isMeasureKey, measureLabel, nodeTypeById, viewById, type AxisConfig, type RankConfig, type TraverseConfig } from "@/domain/registry";
 import type { EdgeRecord, MeasureKey, NodeRecord } from "@/domain/types";
 import { AxisView } from "@/components/axis-view";
 import { NetworkGraph } from "@/components/network-graph";
 import { toNetworkData } from "@/lib/network";
 import { measureText, typeLabel, whenLabel } from "@/lib/present";
-import { listEdges, listNodes } from "@/db/store";
-import { profile } from "@/content/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -23,7 +22,8 @@ export default async function ViewPage({
   const query = await searchParams;
   const view = viewById(id);
   if (!view) notFound();
-  const graph = visibleGraph(listNodes("public"), listEdges("public"), "public");
+  const graph=readPublication();
+  const {profile}=graph;
 
   return (
     <main className={`mx-auto grid gap-6 px-4 py-10 ${view.kind === "network" ? "max-w-6xl" : "max-w-5xl"}`}>
@@ -35,7 +35,7 @@ export default async function ViewPage({
       {graph.nodes.length === 0 ? (
         <EmptyView />
       ) : view.kind === "template" ? (
-        <Impression nodes={graph.nodes} edges={graph.edges} />
+        <Impression profile={profile} nodes={graph.nodes} edges={graph.edges} />
       ) : view.kind === "rank" ? (
         <Rank nodes={graph.nodes} edges={graph.edges} config={view.config as RankConfig} />
       ) : view.kind === "network" ? (
@@ -57,7 +57,7 @@ function EmptyView() {
   );
 }
 
-function Impression({ nodes, edges }: { nodes: NodeRecord[]; edges: EdgeRecord[] }) {
+function Impression({ nodes, edges,profile }: { profile:ReturnType<typeof readPublication>["profile"];nodes: NodeRecord[]; edges: EdgeRecord[] }) {
   const selection = impressionSelection(nodes, edges);
   return (
     <div className="grid gap-8">

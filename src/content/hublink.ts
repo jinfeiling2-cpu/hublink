@@ -26,7 +26,9 @@ export type HublinkEdge = {
   sortOrder: number;
 };
 
-function node(partial: Pick<HublinkNode, "id" | "type" | "title" | "summary"> & Partial<HublinkNode>): HublinkNode {
+function node(
+  partial: Pick<HublinkNode, "id" | "type" | "title" | "summary"> & Partial<HublinkNode>,
+): HublinkNode {
   return {
     body: "",
     role: "",
@@ -48,14 +50,11 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink",
     type: "project",
     title: "Hublink",
-    summary: "这个仓库自己。内部的点是目录、文件和一条条调用，不是另一套概念说明。",
-    body: `根上是 README.md，说明项目是什么、怎么在本机跑。src 按目录分开：页面、领域规则、数据库、库函数和画布组件。
-
-读取、写入、拉取这三支不另放一份正文，它们把已经存在的文件按真实调用顺序串起来。点进一个文件，能看到它导出的函数和它负责的事。
-
-新文件加进来时，挂到它所属的目录下，再用依赖或下一步连到调用它的文件。履历和其他作品还没有写进这张图。`,
+    summary: "把项目、经历与成果连在一起。沿着一条关系，从项目全貌走进技术细节。",
+    body: `一份项目材料经过逐条审核，形成项目、模块和成果节点。后台保留原文和审核记录，公开页面只读取选定的发布版本。\n\nNext.js 提供页面和服务端操作，SQLite 保存图谱与发布快照。展开应用路由、图谱规则和数据存储，可以看到从录入到发布的具体实现。`,
     role: "构建",
-    outcome: "阅读页、后台和公开范围已经按这些文件在跑。",
+    outcome:
+      "用同一份审核过的图谱生成交互项目页、简历项目和 AI 上下文。更新先预览，再一次发布，避免多个页面各自维护项目事实。",
     status: "exploring",
     scale: 0.5,
     importance: 0.95,
@@ -63,6 +62,43 @@ export const hublinkNodes: HublinkNode[] = [
     categoryIds: ["activity.making", "artifact.system", "scope.personal", "stance.lead"],
   }),
 
+  node({
+    id: "hublink.pipeline",
+    timeStart: null,
+    type: "flow",
+    title: "审核与发布",
+    summary: "src/app/admin/publication-actions.ts。管理员录入项目材料，分别审核节点与关系，选择公开范围。",
+    body: "projectProposals() 读取 Markdown 的标题和段落，记录原文位置。材料内容变化会使对应的批准失效。",
+    importance: 0.8,
+  }),
+  node({
+    id: "hublink.release",
+    timeStart: null,
+    type: "part",
+    title: "正式录入",
+    summary: "src/db/release.ts。importApproved() 先录入节点，再解析关系，任意一条失败就回滚整批。",
+    body: "每个候选关联一个正式编号。重复录入会跳过未变的内容，已存在的节点可以逐字段合并。发布前再次检查来源与预览版本。",
+    importance: 0.7,
+  }),
+  node({
+    id: "hublink.publication",
+    timeStart: null,
+    type: "part",
+    title: "发布快照",
+    summary: "src/domain/publication.ts。makePublication() 筛选节点、关系及已确认的贡献，生成统一的公开版本。",
+    body: "公开简历只选入手动勾选的项目。项目页、公开图谱和 AI 读取同一版本，私人证据保存在后台。",
+    importance: 0.7,
+  }),
+  node({
+    id: "hublink.showcase",
+    timeStart: null,
+    type: "part",
+    title: "交互项目页",
+    summary:
+      "src/components/showcase/project.tsx。projectModel() 从一个项目出发，沿图中的连接整理模块、产出与演变记录。",
+    body: "访客可以在项目图上搜索节点、查看直接关系，再进入对应的技术细节。带有步骤的路径可以逐步播放。",
+    importance: 0.7,
+  }),
   node({
     id: "hublink.readme",
     type: "part",
@@ -96,7 +132,7 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.app.page",
     type: "part",
     title: "page.tsx",
-    summary: "src/app/page.tsx。阅读入口。listNodes(\"public\") 取出公开点，visibleGraph() 滤线，再交给 NetworkGraph。",
+    summary: "src/app/page.tsx。readPublication() 读取当前公开版本，toNetworkData() 为画布整理节点和关系。",
     body: "首页不保存另一份内容。圆和线来自数据库里的同一张图。",
     importance: 0.55,
   }),
@@ -120,7 +156,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.app.route",
     type: "part",
     title: "route.ts",
-    summary: "src/app/api/graph/route.ts。GET /api/graph。visibleGraph() 之后用 publicSnapshot() 去掉摘录和根目录。",
+    summary:
+      "src/app/api/graph/route.ts。GET /api/graph。visibleGraph() 之后用 publicSnapshot() 去掉摘录和根目录。",
     body: "和阅读页同一条过滤。个人点和碰着它们的线不会出现在 JSON 里。",
     importance: 0.5,
   }),
@@ -128,7 +165,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.app.actions",
     type: "part",
     title: "actions.ts",
-    summary: "src/app/admin/actions.ts。后台的写入口：login()、saveNode()、changeVisibility()、saveEdge()、pullRepository()。",
+    summary:
+      "src/app/admin/actions.ts。后台的写入口：login()、saveNode()、changeVisibility()、saveEdge()、pullRepository()。",
     body: "每个动作先确认登录。保存节点走 readNodeFields()，再 createNode() 或 updateNode()。拉取仓库走 pullGithubRepo()，再 mergeSourcePull()。",
     importance: 0.58,
   }),
@@ -155,7 +193,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.domain.graph",
     type: "part",
     title: "graph.ts",
-    summary: "src/domain/graph.ts。visibleGraph() 去掉个人点和不完整的线。rankNodes()、traverseTree()、mergeSourcePull() 也在这里。",
+    summary:
+      "src/domain/graph.ts。visibleGraph() 去掉个人点和不完整的线。rankNodes()、traverseTree()、mergeSourcePull() 也在这里。",
     body: "mergeSourcePull() 在节点已经存在时保留标题、简介、说明和可见性，只换快照。新建时说明层留空。",
     importance: 0.7,
   }),
@@ -181,7 +220,7 @@ export const hublinkNodes: HublinkNode[] = [
     type: "part",
     title: "db",
     summary: "src/db。SQLite 文件 data/hublink.sqlite 的读写。这个文件不进入 Git。",
-    body: "listNodes(\"public\") 在 SQL 里就只读公开点。listEdges(\"public\") 要求线的两端都公开。首次连接数据库时补上这套种子。",
+    body: 'listNodes("public") 在 SQL 里就只读公开点。listEdges("public") 要求线的两端都公开。首次连接数据库时补上这套种子。',
     importance: 0.8,
     centrality: 0.7,
     scale: 0.4,
@@ -217,7 +256,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.lib.github",
     type: "part",
     title: "github.ts",
-    summary: "src/lib/github.ts。pullGithubRepo() 走官方接口，取名称、简介、语言、星标、一段 README 摘录和根目录。",
+    summary:
+      "src/lib/github.ts。pullGithubRepo() 走官方接口，取名称、简介、语言、星标、一段 README 摘录和根目录。",
     body: "摘录最长约 480 字，根目录最多 30 条，只放进快照。私有仓库需要环境变量 GITHUB_TOKEN。错误信息里不带回令牌。",
     importance: 0.52,
   }),
@@ -225,8 +265,9 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.lib.session",
     type: "part",
     title: "session.ts",
-    summary: "src/lib/session.ts。isAdmin() 验 cookie。passwordMatches() 对口令做摘要再比较。setAdminCookie() 在登录成功后写入。",
-    body: "没设置 ADMIN_PASSWORD 且不是生产环境时，开发口令是 dev-hublink-admin。正式运行必须另设口令。",
+    summary:
+      "src/lib/session.ts。isAdmin() 验 cookie。passwordMatches() 对口令做摘要再比较。setAdminCookie() 在登录成功后写入。",
+    body: "生产环境须分别配置管理员口令与会话密钥。",
     importance: 0.48,
   }),
   node({
@@ -250,8 +291,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.canvas",
     type: "part",
     title: "components",
-    summary: "src/components。浏览器里的交互：力导向节点图、三维网格、后台表单。",
-    body: "节点图用 d3-force 排布，点选后只突出直接相连的圆。三维网格用 three，名字放在画布下面，不放进 WebGL 的浮层。",
+    summary: "src/components。浏览器里的交互包括项目关系图、三维网格和后台表单。",
+    body: "项目页用 Canvas 绘制关系和节点，标题链接支持键盘操作。首页的关系图和三维网格可独立探索。",
     importance: 0.74,
     centrality: 0.6,
     scale: 0.36,
@@ -285,8 +326,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.read",
     type: "flow",
     title: "读取",
-    summary: "一次公开阅读的调用顺序。从页面进入，到 listNodes()、visibleGraph()、toNetworkData()，再到 NetworkGraph。",
-    body: "这条线不复制文件里的字，只标明函数谁调用谁。个人点在 listNodes(\"public\") 就离开，后面的排法看不到它们。",
+    summary: "公开页用 readPublication() 读取过滤后的图谱，再转换成 NetworkGraph 的输入。",
+    body: "发布时按公开范围过滤节点和连接，浏览页面时只读已发布的数据。",
     importance: 0.7,
     centrality: 0.62,
   }),
@@ -294,7 +335,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.write",
     type: "flow",
     title: "写入",
-    summary: "一次后台保存的调用顺序。isAdmin() 通过之后，saveNode() 用 readNodeFields() 检查，再 createNode() 或 updateNode()。",
+    summary:
+      "一次后台保存的调用顺序。isAdmin() 通过之后，saveNode() 用 readNodeFields() 检查，再 createNode() 或 updateNode()。",
     body: "改可见性是 setVisibility()，不走这条保存链。两条都从 actions.ts 出去，都先确认登录。",
     importance: 0.64,
     centrality: 0.5,
@@ -303,7 +345,8 @@ export const hublinkNodes: HublinkNode[] = [
     id: "hublink.pull",
     type: "flow",
     title: "拉取",
-    summary: "从 GitHub 拉一个仓库的调用顺序。pullRepository() 调用 pullGithubRepo()，再 mergeSourcePull()，最后写入 store.ts。",
+    summary:
+      "从 GitHub 拉一个仓库的调用顺序。pullRepository() 调用 pullGithubRepo()，再 mergeSourcePull()，最后写入 store.ts。",
     body: "新建时用仓库名和简介填标题和识别层，说明留空。仓库已有对应点时，不改你写过的正文和公开状态，只换快照。",
     importance: 0.58,
     centrality: 0.45,
@@ -323,6 +366,13 @@ export const hublinkEdges: HublinkEdge[] = [
 
   edge("hublink.readme", "hublink.readme.docs", "contains", 1),
 
+  edge("hublink.app", "hublink.pipeline", "contains", 6),
+  edge("hublink.domain", "hublink.publication", "contains", 5),
+  edge("hublink.db", "hublink.release", "contains", 3),
+  edge("hublink.canvas", "hublink.showcase", "contains", 4),
+  edge("hublink.pipeline", "hublink.release", "step", 1),
+  edge("hublink.release", "hublink.publication", "step", 1),
+  edge("hublink.publication", "hublink.showcase", "step", 1),
   edge("hublink.app", "hublink.app.page", "contains", 1),
   edge("hublink.app", "hublink.app.view", "contains", 2),
   edge("hublink.app", "hublink.app.node", "contains", 3),

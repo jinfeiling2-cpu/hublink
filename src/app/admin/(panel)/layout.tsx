@@ -6,6 +6,7 @@ import { isAdmin } from "@/lib/session";
 export const dynamic = "force-dynamic";
 
 const links = [
+  {href:"/admin/publish",label:"录入与发布"},
   { href: "/admin", label: "节点" },
   { href: "/admin/graph", label: "全图" },
   { href: "/admin/resume", label: "简历投影" },
@@ -39,6 +40,7 @@ export default async function AdminLayout({ children }: { children: React.ReactN
           </form>
         </div>
       </div>
+      <p className="mx-auto max-w-5xl px-4 pt-3 text-sm">修改先进入工作区，<Link className="underline" href="/admin/publish">预览并发布</Link>后更新公开站。</p>
       {children}
     </div>
   );

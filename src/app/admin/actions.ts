@@ -12,6 +12,7 @@ import {
   deleteEdge,
   deleteNode,
   findNodeBySource,
+  getDb,
   getNode,
   listEdges,
   listNodes,
@@ -77,8 +78,14 @@ export async function runCorpus() {
 export async function reviewCorpusProposal(formData: FormData) {
   await assertAdmin();
   const proposalId = String(formData.get("proposalId") ?? "");
-  const artifact = runCorpusPipeline();
-  saveProposalReview(artifact, proposalId, String(formData.get("fingerprint") ?? ""), formData);
+  try {
+    getDb().transaction(() => {
+      saveProposalReview(runCorpusPipeline(), proposalId, String(formData.get("fingerprint") ?? ""), formData);
+    }).immediate();
+  } catch (error) {
+    if(error instanceof Error && error.message.includes("来源已变化"))redirect("/admin/corpus?notice=stale");
+    throw error;
+  }
   revalidatePath("/admin/corpus");
   revalidatePath("/admin/corpus/reading");
   redirect("/admin/corpus?notice=reviewed");
@@ -470,6 +477,7 @@ export async function saveEdge(_state: FormState, formData: FormData): Promise<F
   if (!getNode(sourceId) || !getNode(targetId)) return { error: "连线的两端都需要是已有节点。" };
   if (sourceId === targetId) return { error: "一条连线需要两个不同的节点。" };
   if (!edgeTypes.some((item) => item.id === type)) return { error: "未知的连接类型。" };
+  if (type === "contribution_to") return { error: "请通过个人贡献的编辑页指定归属项目。" };
   if (!Number.isFinite(strength) || strength < 0 || strength > 1) return { error: "强度从 0 到 1。" };
   if (!Number.isInteger(sortOrder)) return { error: "序号需要是整数。" };
   createEdge({
