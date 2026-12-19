@@ -1,3 +1,4 @@
+import {readPublication} from "@/db/store";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { NetworkGraph } from "@/components/network-graph";
@@ -5,15 +6,13 @@ import { toNetworkData } from "@/lib/network";
 import { publicSnapshot } from "@/domain/graph";
 import { categories, edgeTypeById, nodeTypeById } from "@/domain/registry";
 import type { EdgeRecord, NodeRecord } from "@/domain/types";
-import { listEdges, listNodes } from "@/db/store";
 import { statusText, trimNumber, typeLabel, visibilityLabel, whenLabel } from "@/lib/present";
 
 export const dynamic = "force-dynamic";
 
 export default async function NodePage({ params }: { params: Promise<{ id: string }> }) {
   const { id } = await params;
-  const nodes = listNodes("public");
-  const edges = listEdges("public");
+  const {nodes,edges}=readPublication();
   const node = nodes.find((item) => item.id === id);
   if (!node) notFound();
   const definition = nodeTypeById(node.type);

@@ -1,8 +1,7 @@
+import {readPublication} from "@/db/store";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { edgeTypeById } from "@/domain/registry";
-import { listEdges, listNodes } from "@/db/store";
-import { profile } from "@/content/profile";
 
 export const dynamic = "force-dynamic";
 
@@ -34,8 +33,7 @@ export default async function ReadingPathPage({ params }: { params: Promise<{ id
   const { id } = await params;
   const path = paths[id];
   if (!path) notFound();
-  const nodes = listNodes("public");
-  const edges = listEdges("public");
+  const {nodes,edges,profile}=readPublication();
   const byId = new Map(nodes.map((node) => [node.id, node]));
   const steps = path.steps.flatMap((step) => {
     const node = byId.get(step.nodeId);
@@ -45,7 +43,7 @@ export default async function ReadingPathPage({ params }: { params: Promise<{ id
   return <main className="mx-auto grid max-w-5xl gap-8 px-4 py-10">
     <header className="grid gap-3"><Link href="/" className="text-sm text-muted-foreground underline underline-offset-4">返回 Hublink</Link><p className="text-sm text-muted-foreground">一条可核对的阅读路径</p><h1 className="text-4xl font-semibold tracking-tight">{path.title}</h1><p className="max-w-3xl leading-7 text-muted-foreground">{path.question}</p></header>
     {id === "research" ? <section className="grid gap-3 rounded-2xl border border-[#cbd9d2] bg-[#eff4f0] p-6"><p className="text-sm text-[#527268]">当前认可的方向与目标框架</p><h2 className="text-xl font-semibold">{profile.direction}</h2><p className="text-sm leading-7">{profile.alignmentAim}</p><p className="text-sm leading-7">博士目标框架：{profile.doctoralFramework}。</p><p className="text-sm leading-7 text-muted-foreground">这里记录目标，不据此声明整套框架已经实现。下方保留较早整理的研究路线与概念，供比较和继续核对；论文与博士的动态进度保持开放。</p><Link href="/resume" className="text-sm text-[#315c55] underline">查看当前简历整理版 →</Link></section> : null}
-    {id === "building-hublink" ? <section className="grid gap-3 rounded-2xl border border-border p-6"><h2 className="text-xl font-semibold">从阅读目标进入实现</h2><p className="text-sm leading-7 text-muted-foreground">{profile.sitePurpose}</p><p className="text-sm leading-7 text-muted-foreground">当前已有公开图谱、简历、深读和 AI 出口。语料候选的审核、正式录入与显式发布仍需贯通；下方节点主要说明已有代码结构，不能代替这项建设状态。</p><div className="flex flex-wrap gap-4 text-sm text-[#315c55]"><Link href="/project/hublink" className="underline">项目职责与运行过程</Link><Link href="/ai" className="underline">机器阅读说明</Link><Link href="/api/context" className="underline">公开 JSON 上下文</Link></div></section> : null}
+    {id === "building-hublink" ? <section className="grid gap-3 rounded-2xl border border-border p-6"><h2 className="text-xl font-semibold">从阅读目标进入实现</h2><p className="text-sm leading-7 text-muted-foreground">{profile.sitePurpose}</p><p className="text-sm leading-7 text-muted-foreground">审核后的材料可录入正式图谱。公开图谱、项目、简历和 AI 上下文读取同一发布版本。</p><div className="flex flex-wrap gap-4 text-sm text-[#315c55]"><Link href="/project/hublink" className="underline">项目职责与运行过程</Link><Link href="/ai" className="underline">机器阅读说明</Link><Link href="/api/context" className="underline">公开 JSON 上下文</Link></div></section> : null}
     {steps.length < path.steps.length ? <p className="text-sm text-muted-foreground">当前路径显示 {steps.length} / {path.steps.length} 个可公开步骤；其余步骤暂不可读，不展示私人内容。</p> : null}
     <ol className="grid gap-5 border-l-2 border-[#9eb3aa] pl-5">
       {steps.map(({ node, lens }, index) => {

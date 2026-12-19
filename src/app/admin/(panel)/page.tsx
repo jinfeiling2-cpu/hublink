@@ -1,3 +1,5 @@
+import { redirect } from "next/navigation";
+import { isAdmin } from "@/lib/session";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -10,7 +12,7 @@ export const dynamic = "force-dynamic";
 
 const notices: Record<string, string> = {
   deleted: "节点已删除。相连的线一并去掉了。",
-  visibility: "可见性已更新。公开页只会看到公开节点。",
+  visibility: "已更新待发布范围。",
   edge: "连线已加上。",
   "edge-deleted": "连线已去掉。",
 };
@@ -20,6 +22,7 @@ export default async function AdminHome({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if (!(await isAdmin())) redirect("/admin/login");
   const query = await searchParams;
   const noticeKey = typeof query.notice === "string" ? query.notice : "";
   const nodes = listNodes();
@@ -30,9 +33,10 @@ export default async function AdminHome({
   return (
     <main className="mx-auto grid max-w-5xl gap-8 px-4 py-8">
       <header className="grid gap-2">
-        <h1 className="text-3xl font-semibold tracking-tight">图的后台</h1>
+        <h1 className="text-3xl font-semibold tracking-tight">图谱工作台</h1>
+        <p className="text-sm">新增、编辑和撤下均在确认发布后对外生效。<Link className="underline" href="/admin/publish">查看变更并发布 →</Link></p>
         <p className="text-sm text-muted-foreground">
-          公开 {tally.publicNodes} · 个人 {tally.personalNodes} · 连线 {tally.edges}
+          待发布范围 {tally.publicNodes} · 个人 {tally.personalNodes} · 连线 {tally.edges}
         </p>
         {notices[noticeKey] ? <p className="text-sm text-primary">{notices[noticeKey]}</p> : null}
       </header>

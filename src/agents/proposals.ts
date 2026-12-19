@@ -1,3 +1,4 @@
+import { projectProposals } from "./project-proposals";
 import fs from "node:fs";
 import path from "node:path";
 import { ownerConfirmationId, ownerConfirmations } from "./confirmed";
@@ -17,40 +18,65 @@ function readPrivateTemplate(): GraphPreview | null {
 
 function evidenceIsCurrent(evidence: ProposalEvidence, documents: CorpusDocument[]) {
   if (evidence.sourceType === "owner_confirmation") {
-    return ownerConfirmations.some((confirmation) => confirmation.field === evidence.confirmationField
-      && confirmation.text === evidence.excerpt);
+    return ownerConfirmations.some(
+      (confirmation) =>
+        confirmation.field === evidence.confirmationField && confirmation.text === evidence.excerpt,
+    );
   }
   const document = documents.find((item) => item.id === evidence.sourceId);
-  if (!document || document.contentHash !== evidence.contentHash || evidence.startOffset === undefined || evidence.endOffset === undefined) return false;
+  if (
+    !document ||
+    document.contentHash !== evidence.contentHash ||
+    evidence.startOffset === undefined ||
+    evidence.endOffset === undefined
+  )
+    return false;
   const chunk = document.chunks.find((item) => item.id === evidence.chunkId);
-  return document.text.slice(evidence.startOffset, evidence.endOffset) === evidence.excerpt
-    && Boolean(chunk?.text.includes(evidence.excerpt));
+  return (
+    document.text.slice(evidence.startOffset, evidence.endOffset) === evidence.excerpt &&
+    Boolean(chunk?.text.includes(evidence.excerpt))
+  );
 }
 
 function currentClaimIds(documents: CorpusDocument[], evidence: ProposalEvidence[]) {
-  const chunkIds = new Set(evidence.flatMap((item) => item.chunkId ? [item.chunkId] : []));
-  return documents.flatMap((document) => document.claims
-    .filter((claim) => claim.chunkIds.some((chunkId) => chunkIds.has(chunkId)))
-    .map((claim) => claim.id));
+  const chunkIds = new Set(evidence.flatMap((item) => (item.chunkId ? [item.chunkId] : [])));
+  return documents.flatMap((document) =>
+    document.claims
+      .filter((claim) => claim.chunkIds.some((chunkId) => chunkIds.has(chunkId)))
+      .map((claim) => claim.id),
+  );
 }
 
 export function buildGraphPreview(documents = readCorpus()): GraphPreview {
-  const template = readPrivateTemplate();
-  if (!template) return { version: "empty-private-proposals", ownerConfirmationIds: [], proposals: [] };
+  const template = readPrivateTemplate() ?? {
+    version: "project-markdown-v1",
+    ownerConfirmationIds: [],
+    proposals: [],
+  };
 
-  const proposals = template.proposals.flatMap((proposal): GraphProposal[] => {
-    const evidence = proposal.evidence.filter((item) => evidenceIsCurrent(item, documents));
-    if (!evidence.length) return [];
-    const sourceDocumentIds = [...new Set(evidence.filter((item) => item.sourceType === "document").map((item) => item.sourceId))];
-    const claimIds = currentClaimIds(documents, evidence);
-    return [{ ...proposal, evidence, sourceDocumentIds, claimIds } as GraphProposal];
-  });
-  const supportedNodeIds = new Set(proposals.filter((proposal) => proposal.kind === "node").map((proposal) => proposal.candidateId));
+  const proposals = [...template.proposals, ...projectProposals(documents)].flatMap(
+    (proposal): GraphProposal[] => {
+      const evidence = proposal.evidence.filter((item) => evidenceIsCurrent(item, documents));
+      if (!evidence.length) return [];
+      const sourceDocumentIds = [
+        ...new Set(evidence.filter((item) => item.sourceType === "document").map((item) => item.sourceId)),
+      ];
+      const claimIds = currentClaimIds(documents, evidence);
+      return [{ ...proposal, evidence, sourceDocumentIds, claimIds } as GraphProposal];
+    },
+  );
+  const supportedNodeIds = new Set(
+    proposals.filter((proposal) => proposal.kind === "node").map((proposal) => proposal.candidateId),
+  );
   return graphPreviewSchema.parse({
     ...template,
     ownerConfirmationIds: ownerConfirmationId ? [ownerConfirmationId] : [],
-    proposals: proposals.filter((proposal) => proposal.kind === "node"
-      || (supportedNodeIds.has(proposal.payload.sourceCandidateId) && supportedNodeIds.has(proposal.payload.targetCandidateId))),
+    proposals: proposals.filter(
+      (proposal) =>
+        proposal.kind === "node" ||
+        (supportedNodeIds.has(proposal.payload.sourceCandidateId) &&
+          supportedNodeIds.has(proposal.payload.targetCandidateId)),
+    ),
   });
 }
 

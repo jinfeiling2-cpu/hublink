@@ -16,6 +16,7 @@ const links = [
 
 export function SiteHeader() {
   const pathname = usePathname();
+  if(pathname.startsWith("/project/")) return null;
   return (
     <header className="site-header border-b border-border/80 bg-background/90 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">

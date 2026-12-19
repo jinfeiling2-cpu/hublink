@@ -1,3 +1,6 @@
+import {addProjectSource} from "../../publication-actions";
+import {isAdmin} from "@/lib/session";
+import {redirect} from "next/navigation";
 import fs from "node:fs";
 import path from "node:path";
 import Link from "next/link";
@@ -25,6 +28,7 @@ export default async function CorpusPage({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  if(!(await isAdmin()))redirect("/admin/login");
   const query = await searchParams;
   const baseArtifact = readArtifact() ? runCorpusPipeline() : null;
   const reviews = readProposalReviews();
@@ -49,12 +53,21 @@ export default async function CorpusPage({
           </form>
         </div>
         <p className="max-w-3xl text-sm leading-6 text-muted-foreground">
-          当前首轮管线只读取 <code>data/material-text/</code> 中的文本，生成带来源的片段和待审核陈述，并检查可能的联系方式。它不会写入正式节点，也不会自动发布内容。
+          本地分析读取 <code>data/material-text/</code> 中的文本，生成带来源的片段和待审核陈述，并检查可能的联系方式。逐条核对节点和关系后，在「录入与发布」里合并并预览。
         </p>
         {notice ? <p className="text-sm text-primary">{notice}</p> : null}
         <Link href="/admin/corpus/reading" className="w-fit text-sm underline underline-offset-4">查看一分钟概况、研究框架与思考方式预览</Link>
       </header>
 
+      <Link className="underline" href="/admin/publish">录入已批准的候选并预览发布 →</Link>
+      <details className="rounded-xl border p-4"><summary>添加项目 Markdown 材料</summary>
+        <form action={addProjectSource} className="mt-4 grid gap-3">
+        <p>第一行用 # 项目名，下一段写简介。二级标题会生成项目分支与关系。可使用“步骤：”“成果：”“贡献：”“决策：”前缀。文本保存在本地，需逐条审核。</p>
+        <textarea name="text" required maxLength={50000} rows={9} className="rounded border p-3" placeholder={"# 项目名称\n一句话简介\n\n## 核心模块\n模块职责\n\n### 子模块\n具体实现\n\n## 成果：原型\n可核对的结果"}/>
+        <button className="w-fit rounded bg-primary p-2 text-primary-foreground">生成项目候选</button>
+        </form></details>
+        {query.notice==="format"&&<p role="alert">请检查标题、简介和长度。</p>}
+        {query.notice==="stale"&&<p role="alert">候选或来源已变化，请重新核对。</p>}
       {!artifact ? (
         <section className="grid gap-2 rounded-xl border border-dashed border-border p-5 text-sm leading-6 text-muted-foreground">
           <p>还没有运行记录。</p>
@@ -92,13 +105,13 @@ export default async function CorpusPage({
 
           <section className="grid gap-3">
             <h2 className="font-medium">图谱候选预览</h2>
-            <p className="text-sm leading-6 text-muted-foreground">这批候选根据本轮确认生成，仍未写入正式节点。节点和连接都保留来源、理由和审核状态。</p>
+            <p className="text-sm leading-6 text-muted-foreground">候选和正式节点独立维护。节点和连接都保留来源、理由和审核状态。</p>
             <div className="grid gap-2 md:grid-cols-2">
               {artifact.graphPreview.proposals.map((proposal) => (
                 <article key={proposal.id} className="grid gap-2 rounded-xl border border-border px-4 py-3 text-sm leading-6">
                   <div className="flex flex-wrap items-center justify-between gap-2">
                     <span className="font-medium">{proposal.kind === "node" ? proposal.payload.title : `${proposal.payload.sourceCandidateId} → ${proposal.payload.targetCandidateId}`}</span>
-                    <span className="text-xs text-muted-foreground">{proposal.kind} · {proposal.reviewStatus === "candidate" ? "待审核" : proposal.reviewStatus === "approved" ? "已批准（待写入）" : "已驳回"}</span>
+                    <span className="text-xs text-muted-foreground">{proposal.kind} · {proposal.reviewStatus === "candidate" ? "待审核" : proposal.reviewStatus === "approved" ? "已批准" : "已驳回"}</span>
                   </div>
                   <p className="text-xs text-muted-foreground">{proposal.kind === "node" ? `${proposal.payload.type} · ${proposal.payload.summary}` : `${proposal.payload.type} · ${proposal.payload.label}`}</p>
                   <p className="text-xs text-muted-foreground">依据 {proposal.evidence.map((item) => item.sourceId).join(", ")} · 置信度 {proposal.confidence.toFixed(2)}</p>

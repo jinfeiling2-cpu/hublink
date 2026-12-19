@@ -5,9 +5,10 @@ import { hublinkEdges, hublinkNodes } from "@/content/hublink";
 import type { NodeInput } from "@/domain/types";
 
 const createdAt = "2026-10-20T00:00:00.000Z";
-const seedRevision = "repo-modules";
+const seedRevision = "publication-v1";
 
 export function ensureHublinkSeed(db: Database.Database) {
+  const removed = db.prepare("SELECT 1 FROM removed_seeds WHERE id=?");
   const hasNode = db.prepare("SELECT 1 AS ok FROM nodes WHERE id = ?");
   const hasEdge = db.prepare("SELECT 1 AS ok FROM edges WHERE id = ?");
   const insertNode = db.prepare(
@@ -30,20 +31,33 @@ export function ensureHublinkSeed(db: Database.Database) {
   db.pragma("foreign_keys = ON");
   const write = db.transaction(() => {
     db.exec("CREATE TABLE IF NOT EXISTS meta (key TEXT PRIMARY KEY, value TEXT NOT NULL)");
-    const revision = db.prepare("SELECT value FROM meta WHERE key = 'hublink_seed'").get() as { value: string } | undefined;
+    const revision = db.prepare("SELECT value FROM meta WHERE key = 'hublink_seed'").get() as
+      { value: string } | undefined;
     if (revision?.value !== seedRevision) {
-      db.exec(`
-        DELETE FROM nodes WHERE id = 'hublink' OR id LIKE 'hublink.%';
-      `);
-      db.prepare("INSERT INTO meta (key, value) VALUES ('hublink_seed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value").run(seedRevision);
+      // Only refresh original, untouched seed copy during an upgrade.
+      const refresh = db.prepare(
+        "UPDATE nodes SET summary=?,body=?,outcome=? WHERE id=? AND created_at=? AND updated_at=?",
+      );
+      for (const item of hublinkNodes) {
+        if (
+          ["hublink", "hublink.read", "hublink.app.page", "hublink.lib.session", "hublink.canvas"].includes(
+            item.id,
+          )
+        )
+          refresh.run(item.summary, item.body, item.outcome, item.id, createdAt, createdAt);
+      }
+      db.prepare(
+        "INSERT INTO meta (key, value) VALUES ('hublink_seed', ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+      ).run(seedRevision);
     }
     for (const item of hublinkNodes) {
-      if (hasNode.get(item.id)) continue;
+      if (removed.get(item.id) || hasNode.get(item.id)) continue;
       insertNode.run({ ...item, createdAt });
       for (const categoryId of item.categoryIds) insertCategory.run(item.id, categoryId);
     }
     for (const item of hublinkEdges) {
-      if (hasEdge.get(item.id)) continue;
+      if (removed.get(item.id) || removed.get(item.sourceId) || removed.get(item.targetId) || hasEdge.get(item.id))
+        continue;
       insertEdge.run(item);
     }
   });
@@ -78,7 +92,9 @@ export function ensurePersonalSeed(db: Database.Database) {
   const files = ["personal-graph.json", "github-reading-graph.json"]
     .map((name) => path.join(dataDirectory, name))
     .filter((file) => fs.existsSync(file));
-  const parsed = files.map((file) => JSON.parse(fs.readFileSync(file, "utf8")) as { nodes?: LocalGraphNode[]; edges?: LocalGraphEdge[] });
+  const parsed = files.map(
+    (file) => JSON.parse(fs.readFileSync(file, "utf8")) as { nodes?: LocalGraphNode[]; edges?: LocalGraphEdge[] },
+  );
   for (let index = 0; index < parsed.length; index++) {
     if (!Array.isArray(parsed[index].nodes) || !Array.isArray(parsed[index].edges)) {
       throw new Error(`${files[index]} must contain node and edge arrays`);
@@ -86,6 +102,7 @@ export function ensurePersonalSeed(db: Database.Database) {
   }
   const nodes = parsed.flatMap((item) => item.nodes ?? []);
   const edges = parsed.flatMap((item) => item.edges ?? []);
+  const removed = db.prepare("SELECT 1 FROM removed_seeds WHERE id=?");
   const hasNode = db.prepare("SELECT 1 AS ok FROM nodes WHERE id = ?");
   const hasEdge = db.prepare("SELECT 1 AS ok FROM edges WHERE id = ?");
   const insertNode = db.prepare(
@@ -107,7 +124,8 @@ export function ensurePersonalSeed(db: Database.Database) {
 
   db.pragma("foreign_keys = ON");
   const write = db.transaction(() => {
-    const revision = db.prepare("SELECT value FROM meta WHERE key = 'personal_seed'").get() as { value: string } | undefined;
+    const revision = db.prepare("SELECT value FROM meta WHERE key = 'personal_seed'").get() as
+      { value: string } | undefined;
     if (!revision) {
       db.prepare("INSERT INTO meta (key, value) VALUES ('personal_seed', ?)").run(personalSeedRevision);
     } else if (revision.value !== personalSeedRevision) {
@@ -115,7 +133,7 @@ export function ensurePersonalSeed(db: Database.Database) {
       db.prepare("UPDATE meta SET value = ? WHERE key = 'personal_seed'").run(personalSeedRevision);
     }
     for (const item of nodes) {
-      if (hasNode.get(item.id)) continue;
+      if (removed.get(item.id) || hasNode.get(item.id)) continue;
       insertNode.run({
         ...item,
         sourceKind: item.sourceKind ?? "",
@@ -128,7 +146,8 @@ export function ensurePersonalSeed(db: Database.Database) {
       for (const categoryId of item.categoryIds) insertCategory.run(item.id, categoryId);
     }
     for (const item of edges) {
-      if (hasEdge.get(item.id)) continue;
+      if (removed.get(item.id) || removed.get(item.sourceId) || removed.get(item.targetId) || hasEdge.get(item.id))
+        continue;
       insertEdge.run(item);
     }
   });
